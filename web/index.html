@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Toy Camera Studio — JT5295 / AX3295B SDK</title>
+<style>
+  :root {
+    --bg: #0c0f14;
+    --panel: #151a22;
+    --panel2: #1c2330;
+    --border: #2a3444;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #f59e0b;
+    --accent-hover: #fbbf24;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans);
+    line-height: 1.45; min-height: 100vh;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, #f59e0b, #ea580c);
+    display: grid; place-items: center; font-weight: 800; color: #111; font-size: 16px;
+  }
+  .brand h1 { margin: 0; font-size: 17px; letter-spacing: 0.2px; }
+  .brand small { display: block; color: var(--muted); font-size: 12px; font-family: var(--mono); }
+  .fw-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  select, input[type="text"], button {
+    font-family: inherit; font-size: 13px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); padding: 7px 11px;
+  }
+  button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #111; border-color: var(--accent); }
+  button.primary:hover { background: var(--accent-hover); }
+  button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.ghost { background: transparent; }
+  button.danger { border-color: #5c2228; color: #fca5a5; }
+  button.danger:hover { border-color: var(--red); background: #3b1519; }
+
+  .tabs {
+    display: flex; gap: 6px; padding: 12px 24px 0; border-bottom: 1px solid var(--border); background: var(--panel);
+  }
+  .tab {
+    padding: 9px 16px; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+    background: transparent; color: var(--muted); font-weight: 600; font-size: 13px;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  main { max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .grid-2 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .mono { font-family: var(--mono); }
+
+  .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .kv { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .kv label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kv .val { font-family: var(--mono); font-size: 13.5px; margin-top: 3px; word-break: break-all; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .badge.ok { background: #143624; color: #4ade80; border: 1px solid #1e5638; }
+  .badge.warn { background: #3b230c; color: #fbbf24; border: 1px solid #6b3f14; }
+  .badge.err { background: #3d1519; color: #f87171; border: 1px solid #6e232a; }
+
+  .filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+  .fcard {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+    cursor: pointer; transition: 0.15s; position: relative;
+  }
+  .fcard:hover { border-color: #64748b; transform: translateY(-1px); }
+  .fcard.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .fcard img { width: 100%; height: 100px; object-fit: contain; display: block; background: #000; }
+  .fcard .fbody { padding: 8px 10px; }
+  .fcard .fname { font-size: 12.5px; font-weight: 700; margin-bottom: 2px; }
+  .fcard .fdesc { font-size: 11px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .fcard .fslot {
+    position: absolute; top: 6px; right: 6px; background: var(--accent); color: #111;
+    font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 999px; font-family: var(--mono);
+  }
+
+  .slot-list { display: flex; flex-direction: column; gap: 6px; max-height: 410px; overflow-y: auto; margin: 10px 0 14px; }
+  .slot-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+  }
+  .slot-item .left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .slot-num { font-family: var(--mono); font-size: 11px; color: var(--accent); width: 22px; font-weight: 700; }
+  .slot-name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot-btns { display: flex; gap: 4px; }
+  .slot-btns button { padding: 3px 7px; font-size: 11px; }
+
+  .bar-wrap { height: 8px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin: 6px 0; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--accent)); transition: width 0.2s; }
+
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; }
+  .dl-box {
+    background: #102418; border: 1px solid #1f5134; border-radius: 10px; padding: 14px; margin-top: 14px;
+  }
+  .dl-box a {
+    display: inline-block; padding: 7px 12px; border-radius: 7px; background: var(--green); color: #052e16;
+    font-weight: 700; font-size: 12.5px; text-decoration: none; margin: 4px 6px 4px 0;
+  }
+  .dl-box a.sec { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+  .preview-sheet { width: 100%; border-radius: 8px; border: 1px solid var(--border); margin-top: 10px; image-rendering: pixelated; }
+
+  .lab-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .lab-grid { grid-template-columns: 1fr; } }
+  .slider-row { display: grid; grid-template-columns: 140px 1fr 48px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12.5px; }
+  .slider-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .slider-row span.v { font-family: var(--mono); text-align: right; color: var(--accent); }
+  .compare-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .compare-box img { width: 100%; border-radius: 8px; border: 1px solid var(--border); image-rendering: pixelated; }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: #1e293b; border: 1px solid var(--accent);
+    color: var(--text); padding: 10px 16px; border-radius: 9px; font-size: 13px; z-index: 99; display: none;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-badge">TC</div>
+    <div>
+      <h1>Toy Camera Studio</h1>
+      <small>JT5295 / AX3295B &bull; OpenRISC 1000 ND LE &bull; 25Q16 SDK</small>
+    </div>
+  </div>
+  <div class="fw-picker">
+    <span class="muted">Base Firmware:</span>
+    <select id="binSelect"></select>
+    <label style="cursor:pointer">
+      <input type="file" id="binUpload" accept=".bin,.Bin" style="display:none" />
+      <span style="display:inline-block;padding:7px 11px;border-radius:7px;border:1px solid var(--border);background:var(--panel2);font-size:13px;font-weight:600;">Upload .Bin</span>
+    </label>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-tab="builder">1. Filter Builder &amp; Flasher</button>
+  <button class="tab" data-tab="images">2. Boot Images &amp; Overlays</button>
+  <button class="tab" data-tab="inspector">3. Firmware Inspector &amp; Timestamp</button>
+  <button class="tab" data-tab="lab">4. Custom Filter Lab</button>
+</div>
+
+<main>
+  <!-- TAB 1: FILTER BUILDER -->
+  <section id="tab-builder" class="view active">
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>Available Film, CCD &amp; Retro Filters</span>
+          <span class="row">
+            <button onclick="selectDefault()">Default 10</button>
+            <button onclick="selectAll()">Select All</button>
+            <button class="ghost" onclick="clearSelection()">Clear</button>
+          </span>
+        </h2>
+        <p class="muted" style="margin-top:-6px">Click cards to add/remove filters. Thumbnails are rendered live by the built-in OR1K CPU emulator.</p>
+        <div id="filterGrid" class="filter-grid"></div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>
+            <span>Camera Filter Queue</span>
+            <span id="slotCounter" class="mono" style="color:var(--accent)">0 / 22</span>
+          </h2>
+          <div class="bar-wrap"><div id="capBar" class="bar-fill" style="width:0%"></div></div>
+          <div class="muted" id="capText">0 bytes / 6,436 bytes SDRAM</div>
+          <div id="slotList" class="slot-list"></div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+            <div>
+              <label class="muted" style="display:block;margin-bottom:3px">Default Date Imprint</label>
+              <select id="optDateImprint" autocomplete="off" style="width:100%">
+                <option value="stock" selected>Stock (Menu)</option>
+                <option value="off">OFF</option>
+                <option value="on">ON</option>
+              </select>
+            </div>
+            <div>
+              <label class="muted" style="display:block;margin-bottom:3px">Retro Date Stamp Font</label>
+              <select id="optDateStyle" autocomplete="off" style="width:100%">
+                <option value="film90s" selected>90s Film Quartz (Red-Orange LED)</option>
+                <option value="vhs">VHS / Hi8 Camcorder (Blocky VCR)</option>
+                <option value="amber_quartz">80s Amber Quartz (Warm Gold LED)</option>
+                <option value="stock">Stock (Default White)</option>
+              </select>
+            </div>
+            <div>
+              <label class="muted" style="display:block;margin-bottom:3px">Default Proportions</label>
+              <select id="optAspect" autocomplete="off" style="width:100%">
+                <option value="original" selected>Original</option>
+                <option value="16:9">16:9 Cinema</option>
+                <option value="4:3">4:3 Classic</option>
+                <option value="3:2">3:2 Film</option>
+                <option value="square">1:1 Square</option>
+              </select>
+            </div>
+            <div>
+              <label class="muted" style="display:block;margin-bottom:3px">Default Dither</label>
+              <select id="optDither" autocomplete="off" style="width:100%">
+                <option value="off">Off</option>
+                <option value="soft">Soft</option>
+                <option value="medium" selected>Medium</option>
+                <option value="strong">Strong</option>
+              </select>
+            </div>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="optVideoFilters" autocomplete="off" checked />
+            <span>Enable all selected filters in <b>Video Mode</b> (cycle via UP/DOWN before recording)</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="optStripLang" autocomplete="off" checked />
+            <span>Remove extra languages (English only &mdash; saves ~85 KB flash &amp; declutters Settings)</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="optMuteAudio" autocomplete="off" checked />
+            <span>Remove boot, shutdown &amp; shutter audio (silent WAVs &mdash; saves ~121 KB flash)</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="optOsd" autocomplete="off" checked />
+            <span>Show centered filter name banner on LCD when switching (never saved to photos)</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="optOverlays" autocomplete="off" />
+            <span>Enable Photo Overlays in UP/DOWN cycle (for custom overlays from Tab 2)</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="optBump" autocomplete="off" checked />
+            <span>Auto-bump build timestamp (required for <span class="mono">DestBin.bin</span> SD auto-flash)</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="optUvSwap" autocomplete="off" />
+            <span>Swap U/V channels (leave UNCHECKED for accurate JT5295 NV12 colors; also toggleable in camera Settings Menu)</span>
+          </label>
+          <div class="row" style="margin-top:12px">
+            <button id="buildBtn" class="primary" style="flex:1;padding:10px" onclick="buildFirmware()">
+              Build &amp; Verify Firmware (OR1K)
+            </button>
+          </div>
+          <div id="buildResult"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: BOOT IMAGES & OVERLAYS -->
+  <section id="tab-images" class="view">
+    <div class="card">
+      <h2>
+        <span>Boot &amp; Shutdown Logos (<span class="mono">160&times;80</span>)</span>
+        <span class="row">
+          <button class="danger" onclick="disableCategory('boot')">Disable Both</button>
+          <button class="ghost" onclick="resetCategory('boot')">Reset All</button>
+        </span>
+      </h2>
+      <p class="muted" style="margin-top:-6px">Any PNG/JPG/WebP is auto-resized to exact baseline JPEG. <b>Disable</b> replaces the splash screen with a tiny blank black JPEG.</p>
+      <div id="bootGrid" class="filter-grid"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>Custom Photo Overlays (<span class="mono">640&times;480</span>)</span>
+        <span class="row">
+          <button class="danger" onclick="disableCategory('overlay')">Disable All Overlays</button>
+          <button class="ghost" onclick="resetCategory('overlay')">Reset All</button>
+        </span>
+      </h2>
+      <p class="muted" style="margin-top:-6px">
+        Transparent PNG areas are auto-filled with <span class="mono">#000000</span> (camera transparency key).
+        Click <b>Disable All Overlays</b> to blank all 9 stock frames &amp; disable them in the UP/DOWN cycle, or upload custom frames and check <b>"Enable Photo Overlays"</b> in Tab 1.
+      </p>
+      <div id="overlayGrid" class="filter-grid"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>Menu &amp; UI Splash Screens (<span class="mono">320&times;240</span>)</span>
+        <span class="row">
+          <button class="ghost" onclick="resetCategory('screen')">Reset All</button>
+        </span>
+      </h2>
+      <div id="screenGrid" class="filter-grid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: FIRMWARE INSPECTOR & TIMESTAMP -->
+  <section id="tab-inspector" class="view">
+    <div class="card">
+      <h2>
+        <span>Firmware Dump Inspector</span>
+        <button onclick="refreshInspect()">Refresh</button>
+      </h2>
+      <div id="inspectBody" class="muted">Loading...</div>
+    </div>
+
+    <div class="card">
+      <h2>Quick Timestamp Bumper (for SD Card <span class="mono">DestBin.bin</span> Auto-Upgrade)</h2>
+      <p class="muted">
+        The camera's bootloader checks <span class="mono">DestBin.bin</span> at offset <span class="mono">0x08C218</span> on boot.
+        If the timestamp differs from the currently flashed firmware, it automatically flashes the SPI chip from microSD.
+      </p>
+      <div class="row">
+        <input type="text" id="tsTime" placeholder="HH:MM:SS (blank = now)" style="width:180px" />
+        <input type="text" id="tsDate" placeholder="Mmm DD YYYY (blank = today)" style="width:200px" />
+        <button class="primary" onclick="bumpTimestampOnly()">Bump Timestamp &amp; Generate DestBin.bin</button>
+      </div>
+      <div id="tsResult" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CUSTOM FILTER LAB -->
+  <section id="tab-lab" class="view">
+    <div class="lab-grid">
+      <div class="card">
+        <h2>Create / Edit Custom Film or CCD Recipe</h2>
+        <div class="row" style="margin-bottom:10px">
+          <input type="text" id="labId" value="my_film_01" placeholder="filter_id" style="width:150px" />
+          <input type="text" id="labName" value="My Custom Film" placeholder="Display Name" style="flex:1" />
+        </div>
+        <input type="text" id="labDesc" value="Custom film recipe" placeholder="Short description" style="width:100%;margin-bottom:12px" />
+
+        <div class="slider-row"><span>Contrast</span><input type="range" id="sContrast" min="0.7" max="1.7" step="0.02" value="1.20" /><span class="v" id="vContrast">1.20</span></div>
+        <div class="slider-row"><span>Black Lift</span><input type="range" id="sBlack" min="0" max="40" step="1" value="10" /><span class="v" id="vBlack">10</span></div>
+        <div class="slider-row"><span>White Clip</span><input type="range" id="sWhite" min="215" max="255" step="1" value="246" /><span class="v" id="vWhite">246</span></div>
+        <div class="slider-row"><span>Gamma</span><input type="range" id="sGamma" min="0.75" max="1.30" step="0.02" value="0.96" /><span class="v" id="vGamma">0.96</span></div>
+        <div class="slider-row"><span>Highlight Rolloff</span><input type="range" id="sShoulder" min="0" max="0.35" step="0.01" value="0.15" /><span class="v" id="vShoulder">0.15</span></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:10px 0" />
+        <div class="slider-row"><span>Blue/Yellow Sat (U)</span><input type="range" id="sUscale" min="0" max="100" step="1" value="68" /><span class="v" id="vUscale">68</span></div>
+        <div class="slider-row"><span>Red/Cyan Sat (V)</span><input type="range" id="sVscale" min="0" max="100" step="1" value="66" /><span class="v" id="vVscale">66</span></div>
+        <div class="slider-row"><span>Shadows U (-Yel/+Blu)</span><input type="range" id="sDuShd" min="-24" max="24" step="1" value="4" /><span class="v" id="vDuShd">4</span></div>
+        <div class="slider-row"><span>Shadows V (-Cyn/+Red)</span><input type="range" id="sDvShd" min="-24" max="24" step="1" value="-6" /><span class="v" id="vDvShd">-6</span></div>
+        <div class="slider-row"><span>Midtones U</span><input type="range" id="sDuMid" min="-24" max="24" step="1" value="-6" /><span class="v" id="vDuMid">-6</span></div>
+        <div class="slider-row"><span>Midtones V</span><input type="range" id="sDvMid" min="-24" max="24" step="1" value="6" /><span class="v" id="vDvMid">6</span></div>
+        <div class="slider-row"><span>Highlights U</span><input type="range" id="sDuHi" min="-24" max="24" step="1" value="-10" /><span class="v" id="vDuHi">-10</span></div>
+        <div class="slider-row"><span>Highlights V</span><input type="range" id="sDvHi" min="-24" max="24" step="1" value="8" /><span class="v" id="vDvHi">8</span></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:10px 0" />
+        <div class="slider-row"><span>Film Grain (0/3/7/15)</span><input type="range" id="sGrain" min="0" max="15" step="1" value="7" /><span class="v" id="vGrain">7</span></div>
+        <div class="slider-row"><span>Vignette Strength</span><input type="range" id="sVig" min="0" max="12" step="1" value="3" /><span class="v" id="vVig">3</span></div>
+        <label class="check-row"><input type="checkbox" id="sVhs" /><span>Enable VHS Chroma Bleed (+4px) &amp; Scanlines</span></label>
+        <label class="check-row"><input type="checkbox" id="sMono" /><span>Monochrome / B&amp;W Mode</span></label>
+
+        <div class="row" style="margin-top:12px">
+          <button onclick="previewLab()">Preview on OR1K Emulator</button>
+          <button class="primary" onclick="saveLabFilter()">Save to SDK &amp; Add to Catalog</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Live OR1K Emulated Preview</h2>
+        <div class="compare-box">
+          <div>
+            <div class="muted" style="margin-bottom:4px">Original</div>
+            <img src="/api/thumb?id=__orig__" alt="Original" />
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:4px">Your Custom Filter</div>
+            <img id="labPreviewImg" src="/api/thumb?id=__orig__" alt="Preview" />
+          </div>
+        </div>
+        <p class="muted" style="margin-top:12px">
+          Saved recipes are written to <span class="mono">filters_custom.json</span> and immediately appear in Tab 1 so you can pack them into <span class="mono">DestBin.bin</span>.
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let allFilters = [];
+let selectedIds = [];
+let maxFilters = 19;
+let defaultSel = [];
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.style.display = "none", 3200);
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "inspector") refreshInspect();
+    if (btn.dataset.tab === "images") refreshResources();
+  });
+});
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "Request failed");
+  return j;
+}
+
+async function init() {
+  const [wb, fl] = await Promise.all([api("/api/workspace-bins"), api("/api/filters")]);
+  maxFilters = wb.max_filters;
+  defaultSel = wb.default_selection;
+  allFilters = fl.filters;
+  selectedIds = defaultSel.filter(id => allFilters.some(f => f.id === id));
+  document.getElementById("optDateImprint").value = "stock";
+  document.getElementById("optAspect").value = "original";
+  document.getElementById("optDither").value = "medium";
+  document.getElementById("optOsd").checked = true;
+  document.getElementById("optBump").checked = true;
+  document.getElementById("optUvSwap").checked = false;
+  populateBinSelect(wb.bins);
+  renderFilters();
+  renderQueue();
+  refreshInspect();
+  bindLabSliders();
+}
+
+function populateBinSelect(bins, pick) {
+  const sel = document.getElementById("binSelect");
+  const prev = pick || sel.value;
+  sel.innerHTML = "";
+  bins.forEach(b => {
+    const o = document.createElement("option");
+    o.value = b; o.textContent = b;
+    sel.appendChild(o);
+  });
+  if (prev && bins.includes(prev)) sel.value = prev;
+  else if (bins.includes("charmera2.Bin")) sel.value = "charmera2.Bin";
+}
+
+document.getElementById("binSelect").addEventListener("change", refreshInspect);
+
+document.getElementById("binUpload").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  try {
+    const res = await api("/api/upload-bin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: file.name, b64: btoa(bin) }),
+    });
+    populateBinSelect(res.bins, res.saved);
+    refreshInspect();
+    toast("Uploaded & inspected " + res.saved);
+  } catch (err) {
+    toast("Upload error: " + err.message);
+  }
+  e.target.value = "";
+});
+
+function renderFilters() {
+  const grid = document.getElementById("filterGrid");
+  grid.innerHTML = "";
+  allFilters.forEach(f => {
+    const slotIdx = selectedIds.indexOf(f.id);
+    const card = document.createElement("div");
+    card.className = "fcard" + (slotIdx >= 0 ? " selected" : "");
+    card.onclick = () => toggleFilter(f.id);
+    card.innerHTML = `
+      ${slotIdx >= 0 ? `<div class="fslot">#${slotIdx}</div>` : ""}
+      <img src="/api/thumb?id=${encodeURIComponent(f.id)}" alt="${f.name}" loading="lazy" />
+      <div class="fbody">
+        <div class="fname">${f.name}</div>
+        <div class="fdesc">${f.desc || f.id}</div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function toggleFilter(id) {
+  const idx = selectedIds.indexOf(id);
+  if (idx >= 0) selectedIds.splice(idx, 1);
+  else {
+    if (selectedIds.length >= maxFilters) return toast(`Max ${maxFilters} filters per firmware`);
+    selectedIds.push(id);
+  }
+  renderFilters();
+  renderQueue();
+}
+
+function selectDefault() { selectedIds = defaultSel.filter(id => allFilters.some(f => f.id === id)); renderFilters(); renderQueue(); }
+function selectAll() { selectedIds = allFilters.slice(0, maxFilters).map(f => f.id); renderFilters(); renderQueue(); }
+function clearSelection() { selectedIds = []; renderFilters(); renderQueue(); }
+
+function moveSlot(idx, dir) {
+  const ni = idx + dir;
+  if (ni < 0 || ni >= selectedIds.length) return;
+  [selectedIds[idx], selectedIds[ni]] = [selectedIds[ni], selectedIds[idx]];
+  renderFilters();
+  renderQueue();
+}
+
+function renderQueue() {
+  const list = document.getElementById("slotList");
+  const n = selectedIds.length;
+  document.getElementById("slotCounter").textContent = `${n} / ${maxFilters}`;
+  const bytesUsed = n ? 2852 + n * 160 : 0;
+  const pct = Math.min(100, Math.round((n / maxFilters) * 100));
+  document.getElementById("capBar").style.width = pct + "%";
+  document.getElementById("capText").textContent = `${bytesUsed.toLocaleString()} / 6,436 bytes SDRAM (${Math.max(0, 6436 - bytesUsed)} B free)`;
+  document.getElementById("buildBtn").disabled = (n === 0);
+
+  if (n === 0) {
+    list.innerHTML = `<div class="muted" style="padding:12px;text-align:center">Click filters on the left to add them to your camera.</div>`;
+    return;
+  }
+  const byId = Object.fromEntries(allFilters.map(f => [f.id, f]));
+  list.innerHTML = "";
+  selectedIds.forEach((id, idx) => {
+    const f = byId[id];
+    const row = document.createElement("div");
+    row.className = "slot-item";
+    row.innerHTML = `
+      <div class="left">
+        <span class="slot-num">${String(idx).padStart(2, "0")}</span>
+        <span class="slot-name">${f ? f.name : id}</span>
+      </div>
+      <div class="slot-btns">
+        <button onclick="moveSlot(${idx}, -1)" ${idx===0?"disabled":""}>&uarr;</button>
+        <button onclick="moveSlot(${idx}, 1)" ${idx===n-1?"disabled":""}>&darr;</button>
+        <button class="danger" onclick="toggleFilter('${id}')">&times;</button>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+async function buildFirmware() {
+  const btn = document.getElementById("buildBtn");
+  const out = document.getElementById("buildResult");
+  const base = document.getElementById("binSelect").value;
+  if (!base) return toast("Select a base .Bin first");
+  btn.disabled = true;
+  btn.textContent = "Assembling & Simulating on OR1K...";
+  out.innerHTML = "";
+  try {
+    const res = await api("/api/build", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        base,
+        filters: selectedIds,
+        date_imprint: document.getElementById("optDateImprint").value,
+        date_style: document.getElementById("optDateStyle").value,
+        aspect: document.getElementById("optAspect").value,
+        dither: document.getElementById("optDither").value,
+        osd_banner: document.getElementById("optOsd").checked,
+        video_filters: document.getElementById("optVideoFilters").checked,
+        strip_languages: document.getElementById("optStripLang").checked,
+        mute_audio: document.getElementById("optMuteAudio").checked,
+        enable_overlays: document.getElementById("optOverlays").checked,
+        bump_timestamp: document.getElementById("optBump").checked,
+        uv_swap: document.getElementById("optUvSwap").checked,
+      }),
+    });
+    populateBinSelect(res.bins, base);
+    const ts = Date.now();
+    out.innerHTML = `
+      <div class="dl-box">
+        <div style="font-weight:700;color:#4ade80;margin-bottom:6px">
+          Build Verified on OR1K Emulator (${res.sim_stats.length} filters &bull; ${res.engine_bytes} B)
+        </div>
+        <div class="muted mono" style="margin-bottom:8px">
+          Date Imprint: <b>${res.date_imprint.toUpperCase()}</b> (${res.date_style || "stock"}) &bull; Proportions: <b>${res.aspect}</b> &bull; Dither: <b>${(res.dither || "medium").toUpperCase()}</b> &bull; OSD: <b>${res.osd_banner ? "ON" : "OFF"}</b><br/>
+          Video Filters: <b>${res.video_filters ? "ON" : "OFF"}</b> &bull; English Only: <b>${res.strip_languages ? "YES" : "NO"}</b> &bull; Silent Audio: <b>${res.mute_audio ? "YES" : "NO"}</b>${res.flash_saved_bytes > 0 ? ` &bull; Saved: <b>${(res.flash_saved_bytes/1024).toFixed(1)} KB</b>` : ""}<br/>
+          Timestamp: ${res.orig_timestamp.time} ${res.orig_timestamp.date} &rarr; <b>${res.new_timestamp.time} ${res.new_timestamp.date}</b>
+        </div>
+        <div>
+          <a href="${res.downloads.sd_bin}?t=${ts}">Download DestBin.bin (SD Auto-Flash)</a>
+          <a class="sec" href="${res.downloads.spi_bin}?t=${ts}">Download custom_firmware.Bin (SPI)</a>
+        </div>
+        <img class="preview-sheet" src="${res.downloads.preview_png}?t=${ts}" alt="Preview Sheet" />
+      </div>
+    `;
+    toast("Firmware built & verified!");
+  } catch (err) {
+    out.innerHTML = `<div class="badge err" style="margin-top:10px">${err.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Build & Verify Firmware (OR1K)";
+  }
+}
+
+async function refreshInspect() {
+  const file = document.getElementById("binSelect").value;
+  const body = document.getElementById("inspectBody");
+  if (!file) { body.textContent = "No .Bin files found in workspace."; return; }
+  try {
+    const info = await api("/api/inspect?file=" + encodeURIComponent(file));
+    const okBadge = info.bad_jpegs.length === 0
+      ? `<span class="badge ok">CLEAN (All 34 resources valid)</span>`
+      : `<span class="badge err">CORRUPT JPEG(s): ${info.bad_jpegs.join(", ")}</span>`;
+    const cfwHtml = info.cfw
+      ? `<span class="badge ok">CUSTOM FW (${info.cfw.filter_count} filters &bull; ${info.cfw.aspect || "original"} &bull; OSD ${info.cfw.osd_banner ? "ON" : "OFF"})</span><div class="mono muted" style="margin-top:6px">${info.cfw.filters.map((id,i)=>`#${i}:${id}`).join(" &bull; ")}</div>`
+      : `<span class="badge warn">Stock / Un-tagged</span>`;
+
+    body.innerHTML = `
+      <div class="kv-grid">
+        <div class="kv"><label>File &amp; Size</label><div class="val">${info.file} (${(info.size/1024/1024).toFixed(2)} MiB)</div></div>
+        <div class="kv"><label>SHA-256</label><div class="val">${info.sha256}...</div></div>
+        <div class="kv"><label>SoC / Firmware ID</label><div class="val">${info.soc} &bull; ${info.fw_id}</div></div>
+        <div class="kv"><label>Display / Date Imprint</label><div class="val">${info.lcd} &bull; Date: <b>${(info.date_imprint || "stock").toUpperCase()}</b></div></div>
+        <div class="kv"><label>Build Timestamp (0x08C218)</label><div class="val" style="color:var(--accent)">${info.timestamp.time} | ${info.timestamp.date}</div></div>
+        <div class="kv"><label>Integrity</label><div class="val">${okBadge}</div></div>
+      </div>
+      <div class="kv" style="margin-top:10px"><label>Installed Custom Filters (CFW1)</label><div class="val">${cfwHtml}</div></div>
+    `;
+  } catch (err) {
+    body.innerHTML = `<span class="badge err">${err.message}</span>`;
+  }
+}
+
+async function bumpTimestampOnly() {
+  const file = document.getElementById("binSelect").value;
+  const out = document.getElementById("tsResult");
+  try {
+    const res = await api("/api/bump-timestamp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        file,
+        set_time: document.getElementById("tsTime").value.trim(),
+        set_date: document.getElementById("tsDate").value.trim(),
+      }),
+    });
+    out.innerHTML = `
+      <div class="dl-box">
+        <div class="mono" style="margin-bottom:8px">
+          ${res.old_timestamp.time} ${res.old_timestamp.date} &rarr; <b style="color:#4ade80">${res.new_timestamp.time} ${res.new_timestamp.date}</b>
+        </div>
+        <a href="${res.download_url}?t=${Date.now()}">Download DestBin.bin</a>
+      </div>
+    `;
+    toast("Timestamp bumped!");
+  } catch (err) {
+    out.innerHTML = `<span class="badge err">${err.message}</span>`;
+  }
+}
+
+const LAB_SLIDERS = [
+  ["sContrast","vContrast"], ["sBlack","vBlack"], ["sWhite","vWhite"], ["sGamma","vGamma"], ["sShoulder","vShoulder"],
+  ["sUscale","vUscale"], ["sVscale","vVscale"], ["sDuShd","vDuShd"], ["sDvShd","vDvShd"],
+  ["sDuMid","vDuMid"], ["sDvMid","vDvMid"], ["sDuHi","vDuHi"], ["sDvHi","vDvHi"],
+  ["sGrain","vGrain"], ["sVig","vVig"]
+];
+
+let labPreviewTimer = null;
+let labPreviewSeq = 0;
+
+function scheduleLabPreview() {
+  clearTimeout(labPreviewTimer);
+  labPreviewTimer = setTimeout(() => previewLab(true), 180);
+}
+
+function bindLabSliders() {
+  LAB_SLIDERS.forEach(([sid, vid]) => {
+    const el = document.getElementById(sid);
+    el.addEventListener("input", () => {
+      document.getElementById(vid).textContent = el.value;
+      scheduleLabPreview();
+    });
+  });
+  ["sMono", "sVhs"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", () => scheduleLabPreview());
+  });
+}
+
+function getLabFilterObj() {
+  const mono = document.getElementById("sMono").checked;
+  const vhs = document.getElementById("sVhs").checked;
+  let flags = (mono ? 0x04 : 0) | (vhs ? 0x02 : 0);
+  // Quantize grain to valid bitmask (0, 3, 7, 15)
+  const gRaw = parseInt(document.getElementById("sGrain").value, 10);
+  const grain = gRaw === 0 ? 0 : gRaw <= 4 ? 3 : gRaw <= 10 ? 7 : 15;
+  return {
+    id: document.getElementById("labId").value.trim(),
+    name: document.getElementById("labName").value.trim() || "Custom Filter",
+    desc: document.getElementById("labDesc").value.trim(),
+    curve: {
+      black_lift: parseInt(document.getElementById("sBlack").value, 10),
+      white_clip: parseInt(document.getElementById("sWhite").value, 10),
+      contrast: parseFloat(document.getElementById("sContrast").value),
+      gamma: parseFloat(document.getElementById("sGamma").value),
+      shoulder: parseFloat(document.getElementById("sShoulder").value),
+    },
+    u_scale: mono ? 0 : parseInt(document.getElementById("sUscale").value, 10),
+    v_scale: mono ? 0 : parseInt(document.getElementById("sVscale").value, 10),
+    du_shd: parseInt(document.getElementById("sDuShd").value, 10),
+    dv_shd: parseInt(document.getElementById("sDvShd").value, 10),
+    du_mid: parseInt(document.getElementById("sDuMid").value, 10),
+    dv_mid: parseInt(document.getElementById("sDvMid").value, 10),
+    du_hi: parseInt(document.getElementById("sDuHi").value, 10),
+    dv_hi: parseInt(document.getElementById("sDvHi").value, 10),
+    grain,
+    vig: parseInt(document.getElementById("sVig").value, 10),
+    flags,
+    mono_u: 128 + parseInt(document.getElementById("sDuMid").value, 10),
+    mono_v: 128 + parseInt(document.getElementById("sDvMid").value, 10),
+    scan: vhs ? 14 : 0,
+  };
+}
+
+async function previewLab(silent = false) {
+  const seq = ++labPreviewSeq;
+  try {
+    const res = await api("/api/preview-custom", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filter: getLabFilterObj() }),
+    });
+    if (seq !== labPreviewSeq) return;
+    document.getElementById("labPreviewImg").src = "data:image/png;base64," + res.png_b64;
+    if (!silent) toast("Rendered on OR1K emulator!");
+  } catch (err) {
+    if (!silent) toast("Preview error: " + err.message);
+  }
+}
+
+async function saveLabFilter() {
+  try {
+    const f = getLabFilterObj();
+    const res = await api("/api/save-custom-filter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filter: f }),
+    });
+    allFilters = res.filters;
+    renderFilters();
+    renderQueue();
+    toast("Saved '" + f.id + "' to filters_custom.json!");
+  } catch (err) {
+    toast("Save error: " + err.message);
+  }
+}
+
+let cachedResources = [];
+
+function makeBlankJpegB64(w, h) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, 0, w, h);
+  return canvas.toDataURL("image/jpeg", 0.5).split(",")[1];
+}
+
+async function refreshResources() {
+  const file = document.getElementById("binSelect").value;
+  if (!file) return;
+  try {
+    const res = await api("/api/resources?file=" + encodeURIComponent(file));
+    cachedResources = res.resources;
+    const ts = Date.now();
+    const groups = { boot: document.getElementById("bootGrid"), overlay: document.getElementById("overlayGrid"), screen: document.getElementById("screenGrid") };
+    Object.values(groups).forEach(g => g.innerHTML = "");
+    res.resources.forEach(r => {
+      const isDisabled = r.overridden && r.size <= 4500;
+      const card = document.createElement("div");
+      card.className = "fcard" + (r.overridden ? " selected" : "");
+      card.style.cursor = "default";
+      card.innerHTML = `
+        ${r.overridden ? `<div class="fslot" style="${isDisabled ? "background:#ef4444;color:#fff" : ""}">${isDisabled ? "DISABLED" : "CUSTOM"}</div>` : ""}
+        <img src="/api/resource-img?file=${encodeURIComponent(file)}&idx=${r.index}&t=${ts}" alt="${r.name}" style="height:105px;object-fit:contain;background:#000" />
+        <div class="fbody">
+          <div class="fname">${r.name}</div>
+          <div class="fdesc mono">${r.req_width}&times;${r.req_height} &bull; ${(r.size/1024).toFixed(1)} KB</div>
+          <div class="row" style="margin-top:8px;gap:5px">
+            <label style="cursor:pointer;flex:1">
+              <input type="file" accept="image/*" style="display:none" onchange="uploadCustomResource(this, ${r.index}, ${r.req_width}, ${r.req_height}, '${r.category}')" />
+              <span style="display:block;text-align:center;padding:5px 6px;border-radius:6px;background:var(--accent);color:#111;font-size:11.5px;font-weight:700">Replace</span>
+            </label>
+            <button class="danger" style="padding:5px 7px;font-size:11.5px" onclick="disableCustomResource(${r.index}, ${r.req_width}, ${r.req_height})">Disable</button>
+            ${r.overridden ? `<button class="ghost" style="padding:5px 7px;font-size:11.5px" onclick="resetCustomResource(${r.index})">Reset</button>` : ""}
+          </div>
+        </div>
+      `;
+      (groups[r.category] || groups.screen).appendChild(card);
+    });
+  } catch (err) {
+    toast("Resource load error: " + err.message);
+  }
+}
+
+async function disableCustomResource(idx, w, h) {
+  try {
+    const b64 = makeBlankJpegB64(w, h);
+    await api("/api/upload-resource", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ index: idx, b64 }),
+    });
+    toast(`Disabled res_${String(idx).padStart(2, "0")} (replaced with blank black JPEG)`);
+    refreshResources();
+  } catch (err) {
+    toast("Disable failed: " + err.message);
+  }
+}
+
+async function disableCategory(cat) {
+  const items = cachedResources.filter(r => r.category === cat);
+  if (!items.length) return;
+  try {
+    for (const r of items) {
+      const b64 = makeBlankJpegB64(r.req_width, r.req_height);
+      await api("/api/upload-resource", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ index: r.index, b64 }),
+      });
+    }
+    if (cat === "overlay") {
+      document.getElementById("optOverlays").checked = false;
+    }
+    toast(`Disabled ${items.length} ${cat} image(s)`);
+    refreshResources();
+  } catch (err) {
+    toast("Disable all failed: " + err.message);
+  }
+}
+
+async function resetCategory(cat) {
+  const items = cachedResources.filter(r => r.category === cat && r.overridden);
+  if (!items.length) return toast("Already stock");
+  try {
+    for (const r of items) {
+      await api("/api/reset-resource", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ index: r.index }),
+      });
+    }
+    toast(`Reverted ${items.length} ${cat} image(s) to stock`);
+    refreshResources();
+  } catch (err) {
+    toast("Reset all failed: " + err.message);
+  }
+}
+
+function uploadCustomResource(input, idx, targetW, targetH, category) {
+  const file = input.files[0];
+  if (!file) return;
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = async () => {
+    URL.revokeObjectURL(url);
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    // Fill with pure black (#000000) — required chroma-key for overlays and clean letterboxing for boot logos
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, targetW, targetH);
+    // Fit/cover nicely: overlays stretch/fit exact frame, boot logos cover/contain cleanly
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+    const b64 = dataUrl.split(",")[1];
+    try {
+      const res = await api("/api/upload-resource", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ index: idx, b64 }),
+      });
+      if (category === "overlay") {
+        document.getElementById("optOverlays").checked = true;
+      }
+      toast(`Replaced res_${String(idx).padStart(2,"0")} (${(res.size/1024).toFixed(1)} KB baseline JPEG)`);
+      refreshResources();
+    } catch (err) {
+      toast("Replace failed: " + err.message);
+    }
+  };
+  img.src = url;
+  input.value = "";
+}
+
+async function resetCustomResource(idx) {
+  try {
+    await api("/api/reset-resource", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ index: idx }),
+    });
+    toast(`Reverted res_${String(idx).padStart(2,"0")} to stock`);
+    refreshResources();
+  } catch (err) {
+    toast("Reset failed: " + err.message);
+  }
+}
+
+init();
+</script>
+</body>
+</html>

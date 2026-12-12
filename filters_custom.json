@@ -1,0 +1,28 @@
+[
+  {
+    "id": "lomo_xpro",
+    "name": "Lomo Cross-Process",
+    "desc": "Punchy experimental cross-processed film with teal shadows and yellow-green highlights",
+    "curve": {
+      "black_lift": 4,
+      "white_clip": 252,
+      "contrast": 1.45,
+      "gamma": 0.95,
+      "shoulder": 0.08
+    },
+    "u_scale": 80,
+    "v_scale": 76,
+    "du_shd": 12,
+    "dv_shd": -12,
+    "du_mid": -6,
+    "dv_mid": -4,
+    "du_hi": -14,
+    "dv_hi": 8,
+    "grain": 15,
+    "vig": 6,
+    "flags": 0,
+    "mono_u": 128,
+    "mono_v": 128,
+    "scan": 0
+  }
+]
