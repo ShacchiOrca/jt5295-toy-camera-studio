@@ -426,8 +426,135 @@ async function api(url, opts) {
   return j;
 }
 
+
+// === Static GitHub Pages Fallback Engine (auto-activates when Python backend /api/ is absent) ===
+let IS_STATIC_MODE = false;
+const STATIC_FILTERS = [{"id":"portra400","name":"Kodak Portra 400","desc":"Crisp warm peach skin tones, gentle film curve, subtle acutance","curve":{"black_lift":8,"white_clip":250,"contrast":1.18,"gamma":0.96,"shoulder":0.14},"u_scale":60,"v_scale":62,"du_shd":-3,"dv_shd":3,"du_mid":-6,"dv_mid":7,"du_hi":-8,"dv_hi":6,"grain":0,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":2},{"id":"gold200","name":"Kodak Gold 200","desc":"Crisp sunny golden-yellow warmth, punchy midtone contrast","curve":{"black_lift":4,"white_clip":252,"contrast":1.28,"gamma":0.94,"shoulder":0.1},"u_scale":72,"v_scale":70,"du_shd":-7,"dv_shd":5,"du_mid":-14,"dv_mid":10,"du_hi":-16,"dv_hi":9,"grain":0,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":2},{"id":"ektar100","name":"Kodak Ektar 100","desc":"Ultra-sharp vivid landscape film, deep blues and rich reds","curve":{"black_lift":2,"white_clip":255,"contrast":1.36,"gamma":0.96,"shoulder":0.06},"u_scale":82,"v_scale":80,"du_shd":4,"dv_shd":4,"du_mid":-4,"dv_mid":8,"du_hi":-6,"dv_hi":6,"grain":0,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":1},{"id":"superia400","name":"Fujifilm Superia 400","desc":"Crisp cool cyan-green shadows, vivid greens/blues, clean highlights","curve":{"black_lift":4,"white_clip":250,"contrast":1.26,"gamma":0.98,"shoulder":0.08},"u_scale":69,"v_scale":61,"du_shd":5,"dv_shd":-9,"du_mid":-2,"dv_mid":-4,"du_hi":-3,"dv_hi":2,"grain":0,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":2},{"id":"velvia50","name":"Fujifilm Velvia 50","desc":"Razor-sharp high-contrast slide film with electric saturation","curve":{"black_lift":0,"white_clip":255,"contrast":1.46,"gamma":0.98,"shoulder":0.05},"u_scale":86,"v_scale":82,"du_shd":6,"dv_shd":-4,"du_mid":-4,"dv_mid":4,"du_hi":-4,"dv_hi":6,"grain":0,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":1},{"id":"classic_chrome","name":"Fuji Classic Chrome","desc":"Crisp muted documentary tones, deep shadows, warm highlights","curve":{"black_lift":6,"white_clip":246,"contrast":1.32,"gamma":1.0,"shoulder":0.14},"u_scale":48,"v_scale":50,"du_shd":4,"dv_shd":-3,"du_mid":-3,"dv_mid":2,"du_hi":-6,"dv_hi":4,"grain":0,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":2},{"id":"ccd2000","name":"Early 2000s CCD","desc":"Oversharpened 2000s digicam look, punchy blues/greens, crisp highlights","curve":{"black_lift":0,"white_clip":255,"contrast":1.4,"gamma":0.92,"shoulder":0.0},"u_scale":78,"v_scale":75,"du_shd":6,"dv_shd":-5,"du_mid":3,"dv_mid":0,"du_hi":2,"dv_hi":2,"grain":0,"vig":0,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":1},{"id":"ccd90s","name":"90s CCD","desc":"Crisp vintage digital contrast, warm-magenta cast, light sharpening","curve":{"black_lift":6,"white_clip":246,"contrast":1.18,"gamma":1.0,"shoulder":0.06},"u_scale":62,"v_scale":64,"du_shd":4,"dv_shd":6,"du_mid":-4,"dv_mid":6,"du_hi":-6,"dv_hi":5,"grain":3,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":2},{"id":"gbcam","name":"Game Boy Camera","desc":"4-level 4x4 Bayer ordered dither + DMG-01 olive-green palette","curve":{"type":"gb4","levels":[28,92,168,232]},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":0,"vig":0,"flags":5,"mono_u":96,"mono_v":112,"scan":0,"sharp":0},{"id":"gbpocket","name":"Game Boy Pocket","desc":"4-level 4x4 Bayer ordered dither in crisp silver-gray monochrome","curve":{"type":"gb4","levels":[20,94,172,240]},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":0,"vig":0,"flags":5,"mono_u":128,"mono_v":128,"scan":0,"sharp":0},{"id":"mac1bit","name":"1984 Mac 1-Bit","desc":"Razor-sharp 2-level pure Black & White 4x4 Bayer ordered dither","curve":{"type":"bin2","threshold":128,"lo":8,"hi":252},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":0,"vig":0,"flags":5,"mono_u":128,"mono_v":128,"scan":0,"sharp":0},{"id":"amber_crt","name":"Amber CRT 1985","desc":"4-level Bayer dithered glowing amber terminal phosphor + scanlines","curve":{"type":"gb4","levels":[24,90,168,236]},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":0,"vig":0,"flags":7,"mono_u":76,"mono_v":166,"scan":26,"sharp":0},{"id":"virtualboy","name":"Virtual Boy Red","desc":"4-level 4x4 Bayer ordered dither in deep glowing 1995 crimson red","curve":{"type":"gb4","levels":[12,64,124,180]},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":0,"vig":0,"flags":5,"mono_u":84,"mono_v":240,"scan":0,"sharp":0},{"id":"thermal","name":"Thermal Vision","desc":"Crisp false-color Predator heat-map (indigo -> magenta -> orange -> yellow)","curve":{"black_lift":0,"white_clip":255,"contrast":1.3,"gamma":1.0,"shoulder":0.0},"u_scale":64,"v_scale":64,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":0,"vig":0,"flags":8,"mono_u":128,"mono_v":128,"scan":0,"sharp":1},{"id":"poster_pop","name":"Pop Art Poster","desc":"Crisp 4-tone quantized luma with hyper-vivid comic-book colors","curve":{"type":"gb4","levels":[24,96,176,244]},"u_scale":96,"v_scale":96,"du_shd":4,"dv_shd":-4,"du_mid":0,"dv_mid":4,"du_hi":-4,"dv_hi":4,"grain":0,"vig":0,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":1},{"id":"cyanotype","name":"Cyanotype Blue","desc":"Crisp Prussian-blue & white photographic blueprint process","curve":{"black_lift":4,"white_clip":252,"contrast":1.4,"gamma":0.96,"shoulder":0.06},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":0,"vig":2,"flags":4,"mono_u":168,"mono_v":106,"scan":0,"sharp":1},{"id":"vhs","name":"VHS / Hi8","desc":"Punchy CRT scanlines, +6px horizontal chroma bleed, crisp analog edge","curve":{"black_lift":6,"white_clip":246,"contrast":1.18,"gamma":1.0,"shoulder":0.08},"u_scale":64,"v_scale":66,"du_shd":4,"dv_shd":-3,"du_mid":-6,"dv_mid":5,"du_hi":-4,"dv_hi":4,"grain":7,"vig":3,"flags":2,"mono_u":128,"mono_v":128,"scan":24,"sharp":1},{"id":"oldphone","name":"Old Phone 2005","desc":"Oversharpened flip-phone CMOS, green/purple cast, strong vignette","curve":{"black_lift":2,"white_clip":254,"contrast":1.46,"gamma":1.04,"shoulder":0.0},"u_scale":56,"v_scale":58,"du_shd":-5,"dv_shd":-7,"du_mid":-2,"dv_mid":-3,"du_hi":5,"dv_hi":5,"grain":3,"vig":9,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":1},{"id":"hp5","name":"Ilford HP5 400","desc":"Crisp classic B&W film S-curve, silver-halide micro-contrast","curve":{"black_lift":6,"white_clip":250,"contrast":1.38,"gamma":0.96,"shoulder":0.1},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":3,"vig":2,"flags":4,"mono_u":128,"mono_v":128,"scan":0,"sharp":1},{"id":"trix400","name":"Kodak Tri-X 400","desc":"Punchy high-contrast street B&W with deep blacks and sharp grit","curve":{"black_lift":0,"white_clip":255,"contrast":1.58,"gamma":1.0,"shoulder":0.04},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":7,"vig":3,"flags":4,"mono_u":128,"mono_v":128,"scan":0,"sharp":1},{"id":"cinestill800t","name":"CineStill 800T","desc":"Crisp tungsten cyan-blue shadows, warm amber-red highlights","curve":{"black_lift":6,"white_clip":252,"contrast":1.32,"gamma":0.96,"shoulder":0.1},"u_scale":72,"v_scale":74,"du_shd":14,"dv_shd":-10,"du_mid":4,"dv_mid":-2,"du_hi":-10,"dv_hi":14,"grain":3,"vig":3,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":2},{"id":"sepia","name":"Vintage Sepia","desc":"Crisp warm antique monochrome print with soft vignette","curve":{"black_lift":8,"white_clip":246,"contrast":1.26,"gamma":1.0,"shoulder":0.12},"u_scale":0,"v_scale":0,"du_shd":0,"dv_shd":0,"du_mid":0,"dv_mid":0,"du_hi":0,"dv_hi":0,"grain":3,"vig":4,"flags":4,"mono_u":104,"mono_v":146,"scan":0,"sharp":2},{"id":"gbcolor","name":"Game Boy Color","desc":"4x4 Bayer ordered color dithering with punchy 1998 GBC LCD palette","curve":{"type":"gb4","levels":[22,94,170,240]},"u_scale":88,"v_scale":86,"du_shd":-2,"dv_shd":2,"du_mid":-4,"dv_mid":4,"du_hi":-4,"dv_hi":2,"grain":0,"vig":0,"flags":1,"mono_u":128,"mono_v":128,"scan":0,"sharp":0},{"id":"ps1","name":"PlayStation 1","desc":"1995 PSX 15-bit stepped color quantization + 4x4 Bayer dither & CRT scanlines","curve":{"type":"quant","steps":8,"lo":12,"hi":244},"u_scale":62,"v_scale":60,"du_shd":4,"dv_shd":-3,"du_mid":2,"dv_mid":0,"du_hi":-2,"dv_hi":2,"grain":0,"vig":2,"flags":1,"mono_u":128,"mono_v":128,"scan":1,"sharp":1},{"id":"liminal","name":"Liminal Space","desc":"Eerie backrooms fluorescent yellow-green shadows, washed-out haze & subtle grain","curve":{"black_lift":14,"white_clip":236,"contrast":1.08,"gamma":1.04,"shoulder":0.16},"u_scale":50,"v_scale":48,"du_shd":-8,"dv_shd":-10,"du_mid":-6,"dv_mid":-5,"du_hi":-3,"dv_hi":-2,"grain":3,"vig":4,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":0},{"id":"vaporwave","name":"Vaporwave","desc":"Dreamy 90s aesthetic pastel pink/magenta highlights & cool cyan-teal shadows","curve":{"black_lift":12,"white_clip":250,"contrast":1.16,"gamma":0.96,"shoulder":0.12},"u_scale":84,"v_scale":88,"du_shd":20,"dv_shd":-12,"du_mid":14,"dv_mid":18,"du_hi":16,"dv_hi":24,"grain":0,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":1,"sharp":0},{"id":"synthwave","name":"Synthwave 84","desc":"High-contrast midnight neon purple/magenta shadows, electric cyan highlights & scanlines","curve":{"black_lift":0,"white_clip":255,"contrast":1.44,"gamma":1.02,"shoulder":0.04},"u_scale":92,"v_scale":94,"du_shd":28,"dv_shd":16,"du_mid":14,"dv_mid":24,"du_hi":18,"dv_hi":-12,"grain":0,"vig":3,"flags":0,"mono_u":128,"mono_v":128,"scan":2,"sharp":1},{"id":"cyberpunk","name":"Cyberpunk 2077","desc":"Punchy deep electric teal-cyan shadows with hot neon magenta-orange highlights","curve":{"black_lift":0,"white_clip":255,"contrast":1.48,"gamma":0.96,"shoulder":0.04},"u_scale":90,"v_scale":92,"du_shd":20,"dv_shd":-26,"du_mid":6,"dv_mid":10,"du_hi":-16,"dv_hi":28,"grain":0,"vig":2,"flags":0,"mono_u":128,"mono_v":128,"scan":0,"sharp":1}];
+const STATIC_THUMB_CACHE = {};
+const _BAYER4 = [-30,2,-22,10, 18,-14,26,-6, -18,14,-26,6, 30,-2,22,-10];
+
+function _buildLutJS(f) {
+  const lut = new Uint8Array(256);
+  const c = f.curve || {};
+  if (c.type === "gb4") {
+    const lv = c.levels || [32, 92, 168, 224];
+    for (let i = 0; i < 256; i++) lut[i] = lv[i >> 6];
+    return lut;
+  }
+  if (c.type === "quant") {
+    const st = Math.max(2, c.steps || 8), lo = c.lo ?? 8, hi = c.hi ?? 248;
+    for (let i = 0; i < 256; i++) lut[i] = lo + Math.round((Math.floor(i * st / 256) / (st - 1)) * (hi - lo));
+    return lut;
+  }
+  if (c.type === "bin2") {
+    const th = c.threshold ?? 128, lo = c.lo ?? 8, hi = c.hi ?? 252;
+    for (let i = 0; i < 256; i++) lut[i] = i < th ? lo : hi;
+    return lut;
+  }
+  const bl = c.black_lift || 0, wc = c.white_clip ?? 255, con = c.contrast ?? 1.0, gam = c.gamma ?? 1.0, sh = c.shoulder || 0;
+  for (let i = 0; i < 256; i++) {
+    let x = Math.pow(Math.max(0, Math.min(1, i / 255)), gam);
+    if (con !== 1.0) x = x < 0.5 ? 0.5 * Math.pow(2 * x, con) : 1 - 0.5 * Math.pow(2 * (1 - x), con);
+    if (sh > 0 && x > 0.7) { const t = (x - 0.7) / 0.3; x = 0.7 + 0.3 * (t - sh * t * t * (1 - t * 0.35)); }
+    lut[i] = Math.max(0, Math.min(255, Math.round(bl + x * (wc - bl))));
+  }
+  return lut;
+}
+
+let _baseSceneCache = null;
+function _getBaseScene(w, h) {
+  if (_baseSceneCache && _baseSceneCache.w === w && _baseSceneCache.h === h) return _baseSceneCache.rgba;
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const g = cv.getContext("2d");
+  // Sunset sky + sun + mountain + grass + color swatches (matches Python preview scene!)
+  const sky = g.createLinearGradient(0, 0, 0, h * 0.62);
+  sky.addColorStop(0, "#1e4b8f"); sky.addColorStop(0.55, "#74a8d8"); sky.addColorStop(1, "#f2b872");
+  g.fillStyle = sky; g.fillRect(0, 0, w, h * 0.62);
+  g.fillStyle = "#ffe89a"; g.beginPath(); g.arc(w * 0.74, h * 0.25, h * 0.14, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#3f536e"; g.beginPath(); g.moveTo(0, h * 0.62); g.lineTo(w * 0.28, h * 0.28); g.lineTo(w * 0.58, h * 0.62); g.fill();
+  g.fillStyle = "#2b6e44"; g.fillRect(0, h * 0.62, w, h * 0.38);
+  // Warm skin-tone portrait oval + retro color bars
+  g.fillStyle = "#e6b48a"; g.beginPath(); g.ellipse(w * 0.24, h * 0.52, w * 0.11, h * 0.22, 0, 0, Math.PI * 2); g.fill();
+  const sw = ["#d93829","#f2b705","#2ca05a","#2574d4","#9c4dcc","#ffffff","#808080","#181818"];
+  sw.forEach((col, i) => { g.fillStyle = col; g.fillRect(Math.floor(i * w / sw.length), Math.floor(h * 0.82), Math.ceil(w / sw.length), Math.ceil(h * 0.18)); });
+  const rgba = g.getImageData(0, 0, w, h).data;
+  _baseSceneCache = { w, h, rgba };
+  return rgba;
+}
+
+function renderStaticThumb(f, w = 160, h = 96) {
+  const key = (f ? f.id : "__orig__") + "_" + w + "x" + h;
+  if (f && STATIC_THUMB_CACHE[key]) return STATIC_THUMB_CACHE[key];
+  const src = _getBaseScene(w, h);
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const g = cv.getContext("2d");
+  const img = g.createImageData(w, h);
+  const d = img.data;
+  if (!f) { d.set(src); g.putImageData(img, 0, 0); return cv.toDataURL("image/png"); }
+  const lut = _buildLutJS(f);
+  const flags = f.flags || 0, isBayer = !!(flags & 1), isMono = !!(flags & 4);
+  const us = (f.u_scale ?? 64) / 64, vs = (f.v_scale ?? 64) / 64;
+  const scan = f.scan || 0, vig = f.vig || 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = (y * w + x) * 4;
+      const r = src[p], gr = src[p + 1], b = src[p + 2];
+      let Y = Math.round(0.299 * r + 0.587 * gr + 0.114 * b);
+      let U = Math.round(-0.169 * r - 0.331 * gr + 0.500 * b + 128);
+      let V = Math.round(0.500 * r - 0.419 * gr - 0.081 * b + 128);
+      if (isBayer) Y = Math.max(0, Math.min(255, Y + _BAYER4[((y & 3) << 2) | (x & 3)]));
+      Y = lut[Y];
+      if (scan && (y & 1)) Y = Math.max(0, Y - scan * 12);
+      if (vig) {
+        const dx = (x - w * 0.5) / (w * 0.5), dy = (y - h * 0.5) / (h * 0.5);
+        Y = Math.max(0, Math.round(Y - (dx * dx + dy * dy) * vig * 7));
+      }
+      if (isMono) { U = f.mono_u ?? 128; V = f.mono_v ?? 128; }
+      else {
+        const du = Y < 85 ? (f.du_shd || 0) : (Y > 170 ? (f.du_hi || 0) : (f.du_mid || 0));
+        const dv = Y < 85 ? (f.dv_shd || 0) : (Y > 170 ? (f.dv_hi || 0) : (f.dv_mid || 0));
+        U = Math.max(0, Math.min(255, Math.round(128 + (U - 128) * us + du)));
+        V = Math.max(0, Math.min(255, Math.round(128 + (V - 128) * vs + dv)));
+      }
+      const R = Math.max(0, Math.min(255, Math.round(Y + 1.402 * (V - 128))));
+      const G = Math.max(0, Math.min(255, Math.round(Y - 0.344136 * (U - 128) - 0.714136 * (V - 128))));
+      const B = Math.max(0, Math.min(255, Math.round(Y + 1.772 * (U - 128))));
+      d[p] = R; d[p + 1] = G; d[p + 2] = B; d[p + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const url = cv.toDataURL("image/png");
+  if (f && f.id) STATIC_THUMB_CACHE[key] = url;
+  return url;
+}
+
+function showStaticModeBanner(cmdText) {
+  if (document.getElementById("staticModeBanner")) return;
+  const b = document.createElement("div");
+  b.id = "staticModeBanner";
+  b.style.cssText = "background:linear-gradient(90deg,#1e3a5f,#2b1e4a);border-bottom:1px solid #38bdf8;color:#e8ecf5;padding:8px 16px;font-size:12.5px;text-align:center;";
+  b.innerHTML = "🌐 <b>GitHub Pages Static Mode</b> — Interactive Filter Previews, Camera Simulator, SD Thermal Printer &amp; Ticket Generator work live in your browser! To patch <code>.Bin</code> firmware or print over USB, download the SDK and run <code>" + cmdText + "</code> locally.";
+  document.body.insertBefore(b, document.body.firstChild);
+}
+
 async function init() {
-  const [wb, fl] = await Promise.all([api("/api/workspace-bins"), api("/api/filters")]);
+  let wb, fl;
+  try {
+    [wb, fl] = await Promise.all([api("/api/workspace-bins"), api("/api/filters")]);
+  } catch (e) {
+    IS_STATIC_MODE = true;
+    showStaticModeBanner("python web_sdk.py");
+    wb = {
+      bins: ["(Local SDK required to patch .Bin)"],
+      max_filters: 14,
+      default_selection: ["portra400","gold200","superia400","ccd2000","gbcam","gbpocket","gbcolor","ps1","vhs","cinestill800t"],
+    };
+    fl = { filters: STATIC_FILTERS };
+    const origEl = document.querySelector('img[src="/api/thumb?id=__orig__"]');
+    if (origEl) origEl.src = renderStaticThumb(null, 200, 120);
+    const labEl = document.getElementById("labPreviewImg");
+    if (labEl) labEl.src = renderStaticThumb(null, 200, 120);
+  }
   maxFilters = wb.max_filters;
   defaultSel = wb.default_selection;
   allFilters = fl.filters;
@@ -494,7 +621,7 @@ function renderFilters() {
     card.onclick = () => toggleFilter(f.id);
     card.innerHTML = `
       ${slotIdx >= 0 ? `<div class="fslot">#${slotIdx}</div>` : ""}
-      <img src="/api/thumb?id=${encodeURIComponent(f.id)}" alt="${f.name}" loading="lazy" />
+      <img src="${IS_STATIC_MODE ? renderStaticThumb(f) : `/api/thumb?id=${encodeURIComponent(f.id)}`}" alt="${f.name}" loading="lazy" />
       <div class="fbody">
         <div class="fname">${f.name}</div>
         <div class="fdesc">${f.desc || f.id}</div>
@@ -571,6 +698,7 @@ async function buildFirmware() {
   btn.textContent = "Assembling & Simulating on OR1K...";
   out.innerHTML = "";
   try {
+    if (IS_STATIC_MODE) { toast("Download the SDK & run web_sdk.py locally to build .Bin firmware!"); return; }
     const res = await api("/api/build", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -623,6 +751,7 @@ async function refreshInspect() {
   const body = document.getElementById("inspectBody");
   if (!file) { body.textContent = "No .Bin files found in workspace."; return; }
   try {
+    if (IS_STATIC_MODE) { document.getElementById("inspectBody").innerHTML = "<p class=muted>Run <code>python web_sdk.py</code> locally to inspect &amp; patch your 2 MiB <code>.Bin</code> dump.</p>"; return; }
     const info = await api("/api/inspect?file=" + encodeURIComponent(file));
     const okBadge = info.bad_jpegs.length === 0
       ? `<span class="badge ok">CLEAN (All 34 resources valid)</span>`
@@ -741,6 +870,7 @@ function getLabFilterObj() {
 async function previewLab(silent = false) {
   const seq = ++labPreviewSeq;
   try {
+    if (IS_STATIC_MODE) { document.getElementById("labPreviewImg").src = renderStaticThumb(collectLabFilter(), 200, 120); return; }
     const res = await api("/api/preview-custom", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
